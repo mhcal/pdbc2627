@@ -1,0 +1,10 @@
+__MACOSX
+*.aux
+*.log
+*.ptb
+*.out
+*.idx
+*.bbl
+*.blg
+*.ilg
+*.ind
