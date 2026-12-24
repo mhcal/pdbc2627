@@ -1,4 +1,5 @@
 __MACOSX
+auto
 *.aux
 *.log
 *.ptb
