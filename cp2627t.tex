@@ -1197,18 +1197,80 @@ anexo, com a excepção da folha de rosto, onde o grupo de trabalho deverá fica
 
 \begin{hscode}\SaveRestoreHook
 \column{B}{@{}>{\hspre}l<{\hspost}@{}}%
-\column{9}{@{}>{\hspre}l<{\hspost}@{}}%
+\column{3}{@{}>{\hspre}l<{\hspost}@{}}%
+\column{5}{@{}>{\hspre}l<{\hspost}@{}}%
 \column{E}{@{}>{\hspre}l<{\hspost}@{}}%
 \>[B]{}\mathbf{type}\;\Conid{Dic}\mathrel{=}{\Exp}\;\Conid{Char}\;\Conid{String}{}\<[E]%
 \\[\blanklineskip]%
-\>[B]{}\Varid{dic\char95 rd}{}\<[9]%
-\>[9]{}\mathrel{=}\bot {}\<[E]%
+\>[B]{}\Varid{dic\char95 rd}\mathrel{=}\Varid{dic\char95 rd'}\comp (\text{\ttfamily '\char92 0'}\mathbin{:}){}\<[E]%
 \\
-\>[B]{}\Varid{dic\char95 in}{}\<[9]%
-\>[9]{}\mathrel{=}\bot {}\<[E]%
+\>[B]{}\Varid{dic\char95 rd'}\;\text{\ttfamily \char34 \char34}\;(\Conid{Var}\;\Varid{t})\mathrel{=}\Conid{Just}\;[\mskip1.5mu \Varid{t}\mskip1.5mu]{}\<[E]%
 \\
-\>[B]{}\Varid{dic\char95 imp}\mathrel{=}\bot {}\<[E]%
+\>[B]{}\Varid{dic\char95 rd'}\;\text{\ttfamily \char34 \char34}\;(\Conid{Term}\;\anonymous \;\anonymous )\mathrel{=}\Conid{Nothing}{}\<[E]%
 \\
+\>[B]{}\Varid{dic\char95 rd'}\;(\Varid{x}\mathbin{:}\Varid{xs})\;(\Conid{Var}\;\Varid{t})\mathrel{=}\Conid{Nothing}{}\<[E]%
+\\
+\>[B]{}\Varid{dic\char95 rd'}\;(\Varid{x}\mathbin{:}\Varid{xs})\;(\Conid{Term}\;\Varid{y}\;\Varid{ys}){}\<[E]%
+\\
+\>[B]{}\hsindent{3}{}\<[3]%
+\>[3]{}\mid \Varid{x}\equiv \Varid{y}\mathrel{=}\Varid{mconcat}\comp \map \;(\Varid{dic\char95 rd'}\;\Varid{xs})\mathbin{\$}\Varid{ys}{}\<[E]%
+\\
+\>[B]{}\hsindent{3}{}\<[3]%
+\>[3]{}\mid \Varid{otherwise}\mathrel{=}\Conid{Nothing}{}\<[E]%
+\\[\blanklineskip]%
+\>[B]{}\mbox{\onelinecomment  inserir todas as traduçoes de uma so palavra num dicionario existente}{}\<[E]%
+\\
+\>[B]{}\Varid{dic\char95 in}\;\Varid{w}\;\Varid{ts}\;(\Conid{Term}\;\Varid{x}\;\Varid{xs})\mathrel{=}\Conid{Term}\;\Varid{x}\;(\Varid{insertAll}\;\Varid{w}\;\Varid{ts}\;\Varid{xs}){}\<[E]%
+\\
+\>[B]{}\Varid{dic\char95 in}\;\Varid{w}\;\Varid{ts}\;(\Conid{Var}\;\Varid{s})\mathrel{=}\Conid{Term}\;\text{\ttfamily '\char92 0'}\;(\Varid{insertAll}\;\Varid{w}\;\Varid{ts}\;[\mskip1.5mu \Conid{Var}\;\Varid{s}\mskip1.5mu]){}\<[E]%
+\\[\blanklineskip]%
+\>[B]{}\mbox{\onelinecomment  inserir cada traducao da lista uma por uma}{}\<[E]%
+\\
+\>[B]{}\Varid{insertAll}\mathbin{::}\Conid{String}\to [\mskip1.5mu \Conid{String}\mskip1.5mu]\to [\mskip1.5mu \Conid{Dic}\mskip1.5mu]\to [\mskip1.5mu \Conid{Dic}\mskip1.5mu]{}\<[E]%
+\\
+\>[B]{}\Varid{insertAll}\;\anonymous \;[\mskip1.5mu \mskip1.5mu]\;\Varid{ds}\mathrel{=}\Varid{ds}{}\<[E]%
+\\
+\>[B]{}\Varid{insertAll}\;\Varid{w}\;(\Varid{t}\mathbin{:}\Varid{ts})\;\Varid{ds}\mathrel{=}\Varid{insertAll}\;\Varid{w}\;\Varid{ts}\;(\Varid{insertOne}\;\Varid{w}\;\Varid{t}\;\Varid{ds}){}\<[E]%
+\\[\blanklineskip]%
+\>[B]{}\mbox{\onelinecomment  inserir uma unica palavra com traducao em dois nodos que partilham raiz}{}\<[E]%
+\\
+\>[B]{}\Varid{insertOne}\mathbin{::}\Conid{String}\to \Conid{String}\to [\mskip1.5mu \Conid{Dic}\mskip1.5mu]\to [\mskip1.5mu \Conid{Dic}\mskip1.5mu]{}\<[E]%
+\\
+\>[B]{}\Varid{insertOne}\;\text{\ttfamily \char34 \char34}\;\Varid{t}\;[\mskip1.5mu \mskip1.5mu]\mathrel{=}[\mskip1.5mu \Conid{Var}\;\Varid{t}\mskip1.5mu]{}\<[E]%
+\\
+\>[B]{}\Varid{insertOne}\;\text{\ttfamily \char34 \char34}\;\Varid{t}\;(\Conid{Var}\;\Varid{x}\mathbin{:}\Varid{xs}){}\<[E]%
+\\
+\>[B]{}\hsindent{3}{}\<[3]%
+\>[3]{}\mid \Varid{t}\equiv \Varid{x}\mathrel{=}\Conid{Var}\;\Varid{x}\mathbin{:}\Varid{xs}{}\<[E]%
+\\
+\>[B]{}\hsindent{3}{}\<[3]%
+\>[3]{}\mid \Varid{otherwise}\mathrel{=}\Conid{Var}\;\Varid{x}\mathbin{:}(\Varid{insertOne}\;\text{\ttfamily \char34 \char34}\;\Varid{t}\;\Varid{xs}){}\<[E]%
+\\
+\>[B]{}\Varid{insertOne}\;\text{\ttfamily \char34 \char34}\;\Varid{t}\;(\Varid{other}\mathbin{:}\Varid{rest})\mathrel{=}\Varid{other}\mathbin{:}\Varid{insertOne}\;\text{\ttfamily \char34 \char34}\;\Varid{t}\;\Varid{rest}{}\<[E]%
+\\
+\>[B]{}\Varid{insertOne}\;(\Varid{w}\mathbin{:}\Varid{ws})\;\Varid{t}\;[\mskip1.5mu \mskip1.5mu]\mathrel{=}[\mskip1.5mu \Conid{Term}\;\Varid{w}\;(\Varid{insertOne}\;\Varid{ws}\;\Varid{t}\;[\mskip1.5mu \mskip1.5mu])\mskip1.5mu]{}\<[E]%
+\\
+\>[B]{}\Varid{insertOne}\;(\Varid{w}\mathbin{:}\Varid{ws})\;\Varid{t}\;(\Conid{Term}\;\Varid{w'}\;\Varid{sub}\mathbin{:}\Varid{rest}){}\<[E]%
+\\
+\>[B]{}\hsindent{3}{}\<[3]%
+\>[3]{}\mid \Varid{w}\equiv \Varid{w'}\mathrel{=}\Conid{Term}\;\Varid{w'}\;(\Varid{insertOne}\;\Varid{ws}\;\Varid{t}\;\Varid{sub})\mathbin{:}\Varid{rest}{}\<[E]%
+\\
+\>[B]{}\hsindent{3}{}\<[3]%
+\>[3]{}\mid \Varid{otherwise}\mathrel{=}\Conid{Term}\;\Varid{w'}\;\Varid{sub}\mathbin{:}\Varid{insertOne}\;(\Varid{w}\mathbin{:}\Varid{ws})\;\Varid{t}\;\Varid{rest}{}\<[E]%
+\\
+\>[B]{}\Varid{insertOne}\;(\Varid{w}\mathbin{:}\Varid{ws})\;\Varid{t}\;(\Varid{other}\mathbin{:}\Varid{rest})\mathrel{=}\Varid{other}\mathbin{:}\Varid{insertOne}\;(\Varid{w}\mathbin{:}\Varid{ws})\;\Varid{t}\;\Varid{rest}{}\<[E]%
+\\[\blanklineskip]%
+\>[B]{}\Varid{dic\char95 imp}\;\Varid{entries}\mathrel{=}\Varid{dic\char95 imp'}\;\Varid{entries}\;(\Conid{Term}\;\text{\ttfamily '\char92 0'}\;[\mskip1.5mu \mskip1.5mu]){}\<[E]%
+\\
+\>[B]{}\hsindent{3}{}\<[3]%
+\>[3]{}\mathbf{where}{}\<[E]%
+\\
+\>[3]{}\hsindent{2}{}\<[5]%
+\>[5]{}\Varid{dic\char95 imp'}\;[\mskip1.5mu \mskip1.5mu]\;\Varid{d}\mathrel{=}\Varid{d}{}\<[E]%
+\\
+\>[3]{}\hsindent{2}{}\<[5]%
+\>[5]{}\Varid{dic\char95 imp'}\;((\Varid{w},\Varid{ts})\mathbin{:}\Varid{xs})\;\Varid{d}\mathrel{=}\Varid{dic\char95 imp'}\;\Varid{xs}\;(\Varid{dic\char95 in}\;\Varid{w}\;\Varid{ts}\;\Varid{d}){}\<[E]%
+\\[\blanklineskip]%
 \>[B]{}\Varid{dic\char95 exp}\mathrel{=}\bot {}\<[E]%
 \ColumnHook
 \end{hscode}\resethooks

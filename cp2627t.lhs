@@ -961,9 +961,41 @@ anexo, com a excepção da folha de rosto, onde o grupo de trabalho deverá fica
 
 type Dic = Exp Char String
 
-dic_rd  = undefined
-dic_in  = undefined
-dic_imp = undefined
+dic_rd = dic_rd' . ('\0':)
+dic_rd' "" (Var t) = Just [t]
+dic_rd' "" (Term _ _) = Nothing
+dic_rd' (x:xs) (Var t) = Nothing
+dic_rd' (x:xs) (Term y ys)
+  | x == y = mconcat . map (dic_rd' xs) $ ys
+  | otherwise = Nothing
+
+-- inserir todas as traduçoes de uma so palavra num dicionario existente
+dic_in w ts (Term x xs) = Term x (insertAll w ts xs)
+dic_in w ts (Var s) = Term '\0' (insertAll w ts [Var s])
+
+-- inserir cada traducao da lista uma por uma
+insertAll :: String -> [String] -> [Dic] -> [Dic]
+insertAll _ [] ds = ds
+insertAll w (t:ts) ds = insertAll w ts (insertOne w t ds)
+
+-- inserir uma unica palavra com traducao em dois nodos que partilham raiz
+insertOne :: String -> String -> [Dic] -> [Dic]
+insertOne "" t [] = [Var t]
+insertOne "" t (Var x : xs)
+  | t == x = Var x : xs
+  | otherwise = Var x : (insertOne "" t xs)
+insertOne "" t (other : rest) = other : insertOne "" t rest
+insertOne (w:ws) t [] = [Term w (insertOne ws t [])]
+insertOne (w:ws) t (Term w' sub : rest)
+  | w == w' = Term w' (insertOne ws t sub) : rest
+  | otherwise = Term w' sub : insertOne (w:ws) t rest
+insertOne (w:ws) t (other : rest) = other : insertOne (w:ws) t rest
+
+dic_imp entries = dic_imp' entries (Term '\0' [])
+  where
+    dic_imp' [] d = d
+    dic_imp' ((w, ts) : xs) d = dic_imp' xs (dic_in w ts d)
+
 dic_exp = undefined
 \end{code}
 
