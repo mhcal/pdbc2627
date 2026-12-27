@@ -1194,30 +1194,196 @@ se necessário, a programar o pré-processador \lhstotex{lhs2tex}.
 anexo, com a excepção da folha de rosto, onde o grupo de trabalho deverá ficar identificado.
 
 \subsection*{Problema 1}
+\newcommand{\DicADT}{String + Char \times Dic^*}
 
+
+Comecemos a analisar a estrutura do tipo de dicionários:
+
+\begin{hscode}\SaveRestoreHook
+\column{B}{@{}>{\hspre}l<{\hspost}@{}}%
+\column{E}{@{}>{\hspre}l<{\hspost}@{}}%
+\>[B]{}\mathbf{type}\;\Conid{Dic}\mathrel{=}{\Exp}\;\Conid{Char}\;\Conid{String}{}\<[E]%
+\ColumnHook
+\end{hscode}\resethooks
+
+Podemos observar, pela definição do tipo algébrico $\Exp$, que para dois tipos arbitrários $O$ e $V$, temos que:
+\begin{eqnarray*}
+  Exp\ O\ V \cong V + O \times (Exp\ O\ V)^*
+\end{eqnarray*}
+
+Portanto, por definição, teremos:
+\begin{eqnarray*}
+  Dic \cong \DicADT
+\end{eqnarray*}
+
+Onde o isomorfismo é dado pelas funções
+\begin{hscode}\SaveRestoreHook
+\column{B}{@{}>{\hspre}l<{\hspost}@{}}%
+\column{E}{@{}>{\hspre}l<{\hspost}@{}}%
+\>[B]{}\mathsf{in}_{Dic}\mathbin{::}\Conid{String}+(\Conid{Char},[\mskip1.5mu \Conid{Dic}\mskip1.5mu])\to \Conid{Dic}{}\<[E]%
+\\
+\>[B]{}\mathsf{in}_{Dic}\mathrel{=}\alt{\Conid{Var}}{\uncurry{\Conid{Term}}}{}\<[E]%
+\\[\blanklineskip]%
+\>[B]{}\mathsf{out}_{Dic}\mathbin{::}\Conid{Dic}\to \Conid{String}+(\Conid{Char},[\mskip1.5mu \Conid{Dic}\mskip1.5mu]){}\<[E]%
+\\
+\>[B]{}\mathsf{out}_{Dic}\;(\Conid{Var}\;\Varid{x})\mathrel{=}i_1\;\Varid{x}{}\<[E]%
+\\
+\>[B]{}\mathsf{out}_{Dic}\;(\Conid{Term}\;\Varid{x}\;\Varid{xs})\mathrel{=}i_2\;(\Varid{x},\Varid{xs}){}\<[E]%
+\ColumnHook
+\end{hscode}\resethooks
+
+O tipo \ensuremath{\Conid{Dic}} descreve a construção de uma árvore onde cada um dos termos (nodos internos) guarda um caráter e a lista dos termos seguintes (subárvores), e cada uma das variáveis (folhas) guarda a tradução da palavra.
+A menos do requisito das folhas conterem traduções de palavras, esta estrutura é exatamente uma \emph{trie} \cite{cp-handbook}.
+
+\subsubsection*{1. dic\_rd}
+Queremos construir uma função que, dada uma determinada palavra e um dicionário, nos devolve as traduções associadas a esta palavra.
+
+Comecemos por notar que \ensuremath{\Conid{String}} é uma lista de caráteres, e portanto sua álgebra inicial é dada por:
+\[
+  String \cong 1 + Char \times String
+\]
+
+Ao invés de consumir o dicionário diretamente, podemos percorrer a palavra dada letra por letra (para um dicionário arbitrário) através de um catamorfismo de listas \ensuremath{\cataList{\Varid{g}}} para algum gene $g$.
+O output deverá ser \ensuremath{\Conid{Dic}\to \Conid{Maybe}\;[\mskip1.5mu \Conid{String}\mskip1.5mu]}, ou, em sintaxe abstrata, $(1 + String^*)^{Dic}$.
+Ademais, analisando o tipo do gene $g : 1 + Char \times (1 + String^*) \to (1 + String^*)^{Dic}$, conseguimos concluir que $g = \ensuremath{\alt{\Varid{base}}{\Varid{step}}}$ com $base : 1 \to (1 + String^*)^{Dic}$ e $step : (Char \times (1 + String^*))^{Dic} \to (1 + String^*)^{Dic}$.
+\begin{eqnarray*}
+  \begin{tikzcd}[sep=huge]
+    String
+    \arrow[r, bend left, "\mathsf{out} = \mathsf{in}^\circ"]
+    \arrow[d, "\ensuremath{\cataList{\Varid{g}}}"']
+    &
+    1 + Char \times String
+    \arrow[l, bend left, "\mathsf{in} = \ensuremath{\alt{\Varid{nil}}{\Varid{cons}}}"']
+    \arrow[d, "\ensuremath{\Varid{id}\mathbin{+}(\Varid{id}\times\cataList{\Varid{g}})}"]
+    \\
+    (1 + String^*)^{Dic}
+    &
+    1 + Char \times (1 + String^*)^{Dic}
+    \arrow[l, bend left, "g = \ensuremath{\alt{\Varid{base}}{\Varid{step}}}"]
+  \end{tikzcd}
+\end{eqnarray*}
+
+Pela definição de $g$ e pelo fato de que o diagrama acima comuta, sabemos que:
+\begin{eqnarray*}
+\start
+  \ensuremath{\cataList{\Varid{g}}\comp \mathsf{in}_{List}\mathrel{=}\alt{\Varid{base}}{\Varid{step}}\comp (\Varid{id}\mathbin{+}\Varid{id}\times\cataList{\Varid{g}})}
+\just\equiv{ \ensuremath{\mathsf{in}_{List}\mathrel{=}\alt{\Varid{nil}}{\Varid{cons}}} }
+  \ensuremath{\cataList{\Varid{g}}\comp \alt{\Varid{nil}}{\Varid{cons}}\mathrel{=}\alt{\Varid{base}}{\Varid{step}}\comp (\Varid{id}\mathbin{+}\Varid{id}\times\cataList{\Varid{g}})}
+\just\equiv{ 21: Fusão-+; 23: Absorção-+}
+  \ensuremath{\alt{\cataList{\Varid{g}}\comp \Varid{nil}}{\cataList{\Varid{g}}\comp \Varid{cons}}\mathrel{=}\alt{\Varid{base}\comp \Varid{id}}{\Varid{step}\comp (\Varid{id}\times\cataList{\Varid{g}})}}
+\just\equiv{ 1: Natural-id; 28: Eq-+ }
+  \begin{lcbr}
+  \ensuremath{\cataList{\Varid{g}}\comp \Varid{nil}\mathrel{=}\Varid{base}}
+  \\
+  \ensuremath{\cataList{\Varid{g}}\comp \Varid{cons}\mathrel{=}\Varid{step}\comp (\Varid{id}\times\cataList{\Varid{g}})}
+  \end{lcbr}
+\end{eqnarray*}
+
+\textbf{1.1} $\mathsf{base}$.
+Analisando a primeira equação da conjunção:
+\begin{eqnarray*}
+\start
+  \ensuremath{\Varid{base}\mathrel{=}\cataList{\Varid{g}}\comp \Varid{nil}}
+\just\equiv{ 73: Igualdade extensional; 74: Def-comp; Definição de \ensuremath{\Varid{nil}} }
+  \ensuremath{\Varid{base}\;()\mathrel{=}\cataList{\Varid{g}}\;\text{\ttfamily \char34 \char34}}
+\just\equiv{ 1: Natural-id; \ensuremath{\mathsf{in}_{Dic}\comp \mathsf{out}_{Dic}\mathrel{=}\Varid{id}} }
+  \ensuremath{\Varid{base}\;()\mathrel{=}\cataList{\Varid{g}}\;\text{\ttfamily \char34 \char34}\comp \mathsf{in}_{Dic}\comp \mathsf{out}_{Dic}}
+\just\equiv{ Definição de \ensuremath{\mathsf{in}_{Dic}}; 21: Fusão-+ }
+  \ensuremath{\Varid{base}\;()\mathrel{=}\alt{\cataList{\Varid{g}}\;\text{\ttfamily \char34 \char34}\comp \Conid{Var}}{\cataList{\Varid{g}}\;\text{\ttfamily \char34 \char34}\comp \uncurry{\Conid{Term}}}\comp \mathsf{out}_{Dic}}
+\end{eqnarray*}
+
+Podemos observar que o primeiro termo do coproduto corresponde ao caso em que queremos a tradução da palavra vazia num dicionário que contém uma única tradução (visto que o construtor é \ensuremath{\Conid{Var}}).
+Neste caso, é óbvio que o resultado deve ser esta única tradução.
+De maneira similar, o segundo termo do coproduto corresponde ao caso em que queremos a tradução da palavra vazia num dicionário que não começa por uma tradução, pelo que o resultado deve ser \ensuremath{\Conid{Nothing}}.
+\begin{hscode}\SaveRestoreHook
+\column{B}{@{}>{\hspre}l<{\hspost}@{}}%
+\column{3}{@{}>{\hspre}l<{\hspost}@{}}%
+\column{E}{@{}>{\hspre}l<{\hspost}@{}}%
+\>[3]{}\cataList{\Varid{g}}\;\text{\ttfamily \char34 \char34}\;(\Conid{Var}\;\Varid{x})\mathrel{=}\Conid{Just}\;[\mskip1.5mu \Varid{x}\mskip1.5mu]\mathrel{=}(\Conid{Just}\comp \Varid{singl})\;\Varid{x}{}\<[E]%
+\\
+\>[3]{}\cataList{\Varid{g}}\;\text{\ttfamily \char34 \char34}\;(\Conid{Term}\;\Varid{x}\;\Varid{xs})\mathrel{=}\Conid{Nothing}\mathrel{=}\Varid{nothing}\;(\Varid{x},\Varid{xs}){}\<[E]%
+\ColumnHook
+\end{hscode}\resethooks
+
+Podemos concluir então que:
+\[
+  \ensuremath{\Varid{base}\mathrel{=}\underline{\alt{\Conid{Just}\comp \Varid{singl}}{\Varid{nothing}}\comp \mathsf{out}_{Dic}}}
+\]
+
+\textbf{1.2} $\mathsf{step}$.
+Analisando a segunda equação da conjunção, vemos que \ensuremath{\Varid{step}} recebe um par \ensuremath{(\Varid{x},\Varid{r})} onde \ensuremath{\Varid{x}} é o carácter atual e \ensuremath{\Varid{r}} é o resultado do catamorfismo para o resto da palavra.
+De maneira intuitiva, a função \ensuremath{\Varid{step}} deve decidir \emph{se} e \emph{como} avançar a procura para o resto da palavra.
+É claro que se o dicionário se encontrar numa folha (\ensuremath{\Conid{Var}}), então não conseguimos avançar.
+Caso estivermos num nodo \ensuremath{\Conid{Term}}, então devemos avançar se e somente se o caracter atual da palavra coincidir com o caracter que marca o nodo atual, e ao fim, combinamos o resultado dos nodos descendentes com \ensuremath{\Varid{mconcat}}.
+
+Para simplificar os cálculos, comecemos por juntar o par \ensuremath{(\Varid{x},\Varid{r})} a um par externo com o nodo atual através de \ensuremath{\uncurry{\Varid{step}}}. Observemos que:
+\begin{eqnarray*}
+\start
+  \ensuremath{\uncurry{\Varid{step}}}
+  \just = { 1: Natural-id; \ensuremath{\mathsf{in}_{Dic}\comp \mathsf{out}_{Dic}\mathrel{=}\Varid{id}}; 15: Functor-$\times$ }
+  \ensuremath{\uncurry{\Varid{step}}\comp (\Varid{id}\times\mathsf{in}_{Dic})\comp (\Varid{id}\times\mathsf{out}_{Dic})}
+  \just = { 1: Natural-id; \ensuremath{\Varid{undistr}\comp \Varid{distr}\mathrel{=}\Varid{id}}}
+  \ensuremath{\uncurry{\Varid{step}}\comp (\Varid{id}\times\mathsf{in}_{Dic})\comp \Varid{undistr}\comp \Varid{distr}\comp (\Varid{id}\times\mathsf{out}_{Dic})}
+  \just = { Definição de \ensuremath{\Varid{undistr}}; 21: Fusão-+; 19: Cancelamento-+ }
+  \ensuremath{\alt{\uncurry{\Varid{step}}\comp (\Varid{id}\times\Conid{Var})}{\uncurry{\Varid{step}}\comp (\Varid{id}\times\uncurry{\Conid{Term}})}\comp \Varid{distr}\comp (\Varid{id}\times\mathsf{out}_{Dic})}
+\end{eqnarray*}
+
+O primeiro termo do coproduto corresponde a um caso em que o input é \ensuremath{((\Varid{x},\Varid{r}),\Varid{v})}; como a palavra ainda não terminou mas atingimos uma folha, então devemos devolver \ensuremath{\Conid{Nothing}}.
+
+O segundo termo do coproduto corresponde ao caso em que o input é \ensuremath{((\Varid{x},\Varid{r}),(\Varid{y},\Varid{ys}))}; neste caso, devemos avançar somente no caso em que a condição \ensuremath{\Varid{x}\equiv \Varid{y}} se cumpre.
+Caso a condição seja validada, colapsamos a lista resultante utilizando o \ensuremath{\Varid{mconcat}}. Se não, novamente retornamos \ensuremath{\Conid{Nothing}} para qualquer arguento.
+\[
+  \ensuremath{\Varid{match}\mathrel{=}\mcond{\uncurry{(\equiv )}\comp (\p1\times\p1)}{\Varid{mconcat}\comp \uncurry{\mathsf{fmap}}\comp (\p2\times\p2)}{\Varid{nothing}}}
+\]
+
+Substituindo na última equação e cancelando o curry, obtemos:
+\[
+  \ensuremath{\Varid{step}\mathrel{=}\overline{\uncurry{\Varid{step}}}\mathrel{=}\overline{\alt{\Varid{nothing}}{\Varid{match}}\comp \Varid{distr}\comp (\Varid{id}\times\mathsf{out}_{Dic})}}
+\]
+
+Note que nossa definição de \ensuremath{\cataList{\Varid{g}}} até agora pressupõe que o dicionário começa pela primeira letra da palavra a ser analisada, enquanto os dicionários sempre começam por um nodo raiz \emph{nulo}.
+Por isso, definimos uma função auxiliar \ensuremath{\Varid{desc}} que extrai os descendentes do nodo raiz, e então combinamos \ensuremath{\cataList{\Varid{g}}} a cada um destes (de maneira similar ao caso afirmativo do condicional).
+Chamando \ensuremath{\cataList{\Varid{g}}\mathrel{=}\Varid{dic\char95 rd'}}, chegamos à seguinte definição:
+\begin{hscode}\SaveRestoreHook
+\column{B}{@{}>{\hspre}l<{\hspost}@{}}%
+\column{3}{@{}>{\hspre}l<{\hspost}@{}}%
+\column{5}{@{}>{\hspre}l<{\hspost}@{}}%
+\column{11}{@{}>{\hspre}l<{\hspost}@{}}%
+\column{E}{@{}>{\hspre}l<{\hspost}@{}}%
+\>[B]{}\Varid{dic\char95 rd}\mathrel{=}\overline{\Varid{mconcat}\comp \uncurry{\mathsf{fmap}}\comp (\Varid{dic\char95 rd'}\times\Varid{desc})}{}\<[E]%
+\\
+\>[B]{}\hsindent{3}{}\<[3]%
+\>[3]{}\mathbf{where}{}\<[E]%
+\\
+\>[3]{}\hsindent{2}{}\<[5]%
+\>[5]{}\Varid{desc}\mathrel{=}\alt{\Varid{singl}\comp \Conid{Var}}{\p2}\comp \mathsf{out}_{Dic}{}\<[E]%
+\\[\blanklineskip]%
+\>[B]{}\Varid{dic\char95 rd'}\mathbin{::}\Conid{String}\to \Conid{Dic}\to \Conid{Maybe}\;[\mskip1.5mu \Conid{String}\mskip1.5mu]{}\<[E]%
+\\
+\>[B]{}\Varid{dic\char95 rd'}\mathrel{=}\cataList{\alt{\Varid{base}}{\Varid{step}}}{}\<[E]%
+\\
+\>[B]{}\hsindent{3}{}\<[3]%
+\>[3]{}\mathbf{where}{}\<[E]%
+\\
+\>[3]{}\hsindent{2}{}\<[5]%
+\>[5]{}\Varid{base}{}\<[11]%
+\>[11]{}\mathrel{=}\underline{\alt{\Conid{Just}\comp \Varid{singl}}{\Varid{nothing}}\comp \mathsf{out}_{Dic}}{}\<[E]%
+\\
+\>[3]{}\hsindent{2}{}\<[5]%
+\>[5]{}\Varid{step}{}\<[11]%
+\>[11]{}\mathrel{=}\overline{\alt{\Varid{nothing}}{\Varid{match}}\comp \Varid{distr}\comp (\Varid{id}\times\mathsf{out}_{Dic})}{}\<[E]%
+\\
+\>[3]{}\hsindent{2}{}\<[5]%
+\>[5]{}\Varid{match}\mathrel{=}\mcond{\uncurry{(\equiv )}\comp (\p1\times\p1)}{\Varid{mconcat}\comp \uncurry{\mathsf{fmap}}\comp (\p2\times\p2)}{\Varid{nothing}}{}\<[E]%
+\ColumnHook
+\end{hscode}\resethooks
+
+placeholder:
 \begin{hscode}\SaveRestoreHook
 \column{B}{@{}>{\hspre}l<{\hspost}@{}}%
 \column{3}{@{}>{\hspre}l<{\hspost}@{}}%
 \column{5}{@{}>{\hspre}l<{\hspost}@{}}%
 \column{E}{@{}>{\hspre}l<{\hspost}@{}}%
-\>[B]{}\mathbf{type}\;\Conid{Dic}\mathrel{=}{\Exp}\;\Conid{Char}\;\Conid{String}{}\<[E]%
-\\[\blanklineskip]%
-\>[B]{}\Varid{dic\char95 rd}\mathrel{=}\Varid{dic\char95 rd'}\comp (\text{\ttfamily '\char92 0'}\mathbin{:}){}\<[E]%
-\\
-\>[B]{}\Varid{dic\char95 rd'}\;\text{\ttfamily \char34 \char34}\;(\Conid{Var}\;\Varid{t})\mathrel{=}\Conid{Just}\;[\mskip1.5mu \Varid{t}\mskip1.5mu]{}\<[E]%
-\\
-\>[B]{}\Varid{dic\char95 rd'}\;\text{\ttfamily \char34 \char34}\;(\Conid{Term}\;\anonymous \;\anonymous )\mathrel{=}\Conid{Nothing}{}\<[E]%
-\\
-\>[B]{}\Varid{dic\char95 rd'}\;(\Varid{x}\mathbin{:}\Varid{xs})\;(\Conid{Var}\;\Varid{t})\mathrel{=}\Conid{Nothing}{}\<[E]%
-\\
-\>[B]{}\Varid{dic\char95 rd'}\;(\Varid{x}\mathbin{:}\Varid{xs})\;(\Conid{Term}\;\Varid{y}\;\Varid{ys}){}\<[E]%
-\\
-\>[B]{}\hsindent{3}{}\<[3]%
-\>[3]{}\mid \Varid{x}\equiv \Varid{y}\mathrel{=}\Varid{mconcat}\comp \map \;(\Varid{dic\char95 rd'}\;\Varid{xs})\mathbin{\$}\Varid{ys}{}\<[E]%
-\\
-\>[B]{}\hsindent{3}{}\<[3]%
-\>[3]{}\mid \Varid{otherwise}\mathrel{=}\Conid{Nothing}{}\<[E]%
-\\[\blanklineskip]%
 \>[B]{}\mbox{\onelinecomment  inserir todas as traduçoes de uma so palavra num dicionario existente}{}\<[E]%
 \\
 \>[B]{}\Varid{dic\char95 in}\;\Varid{w}\;\Varid{ts}\;(\Conid{Term}\;\Varid{x}\;\Varid{xs})\mathrel{=}\Conid{Term}\;\Varid{x}\;(\Varid{insertAll}\;\Varid{w}\;\Varid{ts}\;\Varid{xs}){}\<[E]%

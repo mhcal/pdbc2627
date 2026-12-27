@@ -956,19 +956,163 @@ se necessário, a programar o pré-processador \lhstotex{lhs2tex}.
 anexo, com a excepção da folha de rosto, onde o grupo de trabalho deverá ficar identificado.
 
 \subsection*{Problema 1}
+\newcommand{\DicADT}{String + Char \times Dic^*}
+%format inDic = "\mathsf{in}_{Dic}"
+%format outDic = "\mathsf{out}_{Dic}"
+
+%format inList = "\mathsf{in}_{List}"
+%format outList = "\mathsf{in}_{List}"
+
+Comecemos a analisar a estrutura do tipo de dicionários:
 
 \begin{code}
-
 type Dic = Exp Char String
+\end{code}
 
-dic_rd = dic_rd' . ('\0':)
-dic_rd' "" (Var t) = Just [t]
-dic_rd' "" (Term _ _) = Nothing
-dic_rd' (x:xs) (Var t) = Nothing
-dic_rd' (x:xs) (Term y ys)
-  | x == y = mconcat . map (dic_rd' xs) $ ys
-  | otherwise = Nothing
+Podemos observar, pela definição do tipo algébrico $\Exp$, que para dois tipos arbitrários $O$ e $V$, temos que:
+\begin{eqnarray*}
+  Exp\ O\ V \cong V + O \times (Exp\ O\ V)^*
+\end{eqnarray*}
 
+Portanto, por definição, teremos:
+\begin{eqnarray*}
+  Dic \cong \DicADT
+\end{eqnarray*}
+
+Onde o isomorfismo é dado pelas funções
+\begin{code}
+inDic :: Either String (Char, [Dic]) -> Dic
+inDic = either Var (uncurry Term)
+
+outDic :: Dic -> Either String (Char, [Dic])
+outDic (Var x) = i1 x
+outDic (Term x xs) = i2 (x, xs)
+\end{code}
+
+O tipo |Dic| descreve a construção de uma árvore onde cada um dos termos (nodos internos) guarda um caráter e a lista dos termos seguintes (subárvores), e cada uma das variáveis (folhas) guarda a tradução da palavra.
+A menos do requisito das folhas conterem traduções de palavras, esta estrutura é exatamente uma \emph{trie} \cite{cp-handbook}.
+
+\subsubsection*{1. dic\_rd}
+Queremos construir uma função que, dada uma determinada palavra e um dicionário, nos devolve as traduções associadas a esta palavra.
+
+Comecemos por notar que |String| é uma lista de caráteres, e portanto sua álgebra inicial é dada por:
+\[
+  String \cong 1 + Char \times String
+\]
+
+Ao invés de consumir o dicionário diretamente, podemos percorrer a palavra dada letra por letra (para um dicionário arbitrário) através de um catamorfismo de listas |cataList g| para algum gene $g$.
+O output deverá ser |Dic -> Maybe [String]|, ou, em sintaxe abstrata, $(1 + String^*)^{Dic}$.
+Ademais, analisando o tipo do gene $g : 1 + Char \times (1 + String^*) \to (1 + String^*)^{Dic}$, conseguimos concluir que $g = |either base step|$ com $base : 1 \to (1 + String^*)^{Dic}$ e $step : (Char \times (1 + String^*))^{Dic} \to (1 + String^*)^{Dic}$.
+\begin{eqnarray*}
+  \begin{tikzcd}[sep=huge]
+    String
+    \arrow[r, bend left, "\mathsf{out} = \mathsf{in}^\circ"]
+    \arrow[d, "|cataList g|"']
+    &
+    1 + Char \times String
+    \arrow[l, bend left, "\mathsf{in} = |either nil cons|"']
+    \arrow[d, "|id + (id >< cataList g)|"]
+    \\
+    (1 + String^*)^{Dic}
+    &
+    1 + Char \times (1 + String^*)^{Dic}
+    \arrow[l, bend left, "g = |either base step|"]
+  \end{tikzcd}
+\end{eqnarray*}
+
+Pela definição de $g$ e pelo fato de que o diagrama acima comuta, sabemos que:
+\begin{eqnarray*}
+\start
+  |(cataList g) . inList = either base step . (id + id >< (cataList g))|
+\just\equiv{ |inList = either nil cons| }
+  |(cataList g) . (either nil cons) = either base step . (id + id >< (cataList g))|
+\just\equiv{ 21: Fusão-+; 23: Absorção-+}
+  |either ((cataList g) . nil) ((cataList g) . cons) = either (base . id) (step . (id >< (cataList g)))|
+\just\equiv{ 1: Natural-id; 28: Eq-+ }
+  \begin{lcbr}
+  |(cataList g) . nil = base|
+  \\
+  |(cataList g) . cons = step . (id >< (cataList g))|
+  \end{lcbr}
+\end{eqnarray*}
+
+\textbf{1.1} $\mathsf{base}$.
+Analisando a primeira equação da conjunção:
+\begin{eqnarray*}
+\start
+  |base = (cataList g) . nil|
+\just\equiv{ 73: Igualdade extensional; 74: Def-comp; Definição de |nil| }
+  |base () = (cataList g) ""|
+\just\equiv{ 1: Natural-id; |inDic . outDic = id| }
+  |base () = (cataList g) "" . inDic . outDic|
+\just\equiv{ Definição de |inDic|; 21: Fusão-+ }
+  |base () = either ((cataList g) "" . Var) ((cataList g) "" . uncurry Term) . outDic |
+\end{eqnarray*}
+
+Podemos observar que o primeiro termo do coproduto corresponde ao caso em que queremos a tradução da palavra vazia num dicionário que contém uma única tradução (visto que o construtor é |Var|).
+Neste caso, é óbvio que o resultado deve ser esta única tradução.
+De maneira similar, o segundo termo do coproduto corresponde ao caso em que queremos a tradução da palavra vazia num dicionário que não começa por uma tradução, pelo que o resultado deve ser |Nothing|.
+\begin{spec}
+  (cataList g) "" (Var x) = Just [x] = (Just . singl) x
+  (cataList g) "" (Term x xs) = Nothing = nothing (x, xs)
+\end{spec}
+
+Podemos concluir então que:
+\[
+  |base = const (either (Just . singl) nothing . outDic)|
+\]
+
+\textbf{1.2} $\mathsf{step}$.
+Analisando a segunda equação da conjunção, vemos que |step| recebe um par |(x, r)| onde |x| é o carácter atual e |r| é o resultado do catamorfismo para o resto da palavra.
+De maneira intuitiva, a função |step| deve decidir \emph{se} e \emph{como} avançar a procura para o resto da palavra.
+É claro que se o dicionário se encontrar numa folha (|Var|), então não conseguimos avançar.
+Caso estivermos num nodo |Term|, então devemos avançar se e somente se o caracter atual da palavra coincidir com o caracter que marca o nodo atual, e ao fim, combinamos o resultado dos nodos descendentes com |mconcat|.
+
+Para simplificar os cálculos, comecemos por juntar o par |(x, r)| a um par externo com o nodo atual através de |uncurry step|. Observemos que:
+\begin{eqnarray*}
+\start
+  |uncurry step|
+  \just = { 1: Natural-id; |inDic . outDic = id|; 15: Functor-$\times$ }
+  |uncurry step . (id >< inDic) . (id >< outDic)|
+  \just = { 1: Natural-id; |undistr . distr = id|}
+  |uncurry step . (id >< inDic) . undistr . distr . (id >< outDic)|
+  \just = { Definição de |undistr|; 21: Fusão-+; 19: Cancelamento-+ }
+  |either (uncurry step . (id >< Var)) (uncurry step . (id >< uncurry Term)) . distr . (id >< outDic)|
+\end{eqnarray*}
+
+O primeiro termo do coproduto corresponde a um caso em que o input é |((x, r), v)|; como a palavra ainda não terminou mas atingimos uma folha, então devemos devolver |Nothing|.
+
+O segundo termo do coproduto corresponde ao caso em que o input é |((x, r), (y, ys))|; neste caso, devemos avançar somente no caso em que a condição |x == y| se cumpre.
+Caso a condição seja validada, colapsamos a lista resultante utilizando o |mconcat|. Se não, novamente retornamos |Nothing| para qualquer arguento.
+\[
+  |
+  match = Cp.cond (uncurry (==) . (p1 >< p1)) (mconcat . uncurry fmap . (p2 >< p2)) nothing
+  |
+\]
+
+Substituindo na última equação e cancelando o curry, obtemos:
+\[
+  |step = curry (uncurry step) = curry (either nothing match . distr . (id >< outDic))|
+\]
+
+Note que nossa definição de |cataList g| até agora pressupõe que o dicionário começa pela primeira letra da palavra a ser analisada, enquanto os dicionários sempre começam por um nodo raiz \emph{nulo}.
+Por isso, definimos uma função auxiliar |desc| que extrai os descendentes do nodo raiz, e então combinamos |cataList g| a cada um destes (de maneira similar ao caso afirmativo do condicional).
+Chamando |cataList g = dic_rd'|, chegamos à seguinte definição:
+\begin{code}
+dic_rd = curry (mconcat . uncurry fmap . (dic_rd' >< desc))
+  where
+    desc = either (singl . Var) p2 . outDic
+
+dic_rd' :: String -> Dic -> Maybe [String]
+dic_rd' = cataList (either base step)
+  where
+    base  = const (either (Just . singl) nothing . outDic)
+    step  = curry (either nothing match . distr . (id >< outDic))
+    match = Cp.cond (uncurry (==) . (p1 >< p1)) (mconcat . uncurry fmap . (p2 >< p2)) nothing
+\end{code}
+
+placeholder:
+\begin{code}
 -- inserir todas as traduçoes de uma so palavra num dicionario existente
 dic_in w ts (Term x xs) = Term x (insertAll w ts xs)
 dic_in w ts (Var s) = Term '\0' (insertAll w ts [Var s])
