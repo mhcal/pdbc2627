@@ -1235,7 +1235,7 @@ Onde o isomorfismo é dado pelas funções
 O tipo \ensuremath{\Conid{Dic}} descreve a construção de uma árvore onde cada um dos termos (nodos internos) guarda um caráter e a lista dos termos seguintes (subárvores), e cada uma das variáveis (folhas) guarda a tradução da palavra.
 A menos do requisito das folhas conterem traduções de palavras, esta estrutura é exatamente uma \emph{trie} \cite{cp-handbook}.
 
-\subsubsection*{1. dic\_rd}
+\subsubsection*{1. dic\_rd}\label{dic_rd}
 Queremos construir uma função que, dada uma determinada palavra e um dicionário, nos devolve as traduções associadas a esta palavra.
 
 Comecemos por notar que \ensuremath{\Conid{String}} é uma lista de caráteres, e portanto sua álgebra inicial é dada por:
@@ -1279,7 +1279,7 @@ Pela definição de $g$ e pelo fato de que o diagrama acima comuta, sabemos que:
   \end{lcbr}
 \end{eqnarray*}
 
-\textbf{1.1} $\mathsf{base}$.
+\textbf{1.1 base }
 Analisando a primeira equação da conjunção:
 \begin{eqnarray*}
 \start
@@ -1310,7 +1310,7 @@ Podemos concluir então que:
   \ensuremath{\Varid{base}\mathrel{=}\underline{\alt{\Conid{Just}\comp \Varid{singl}}{\Varid{nothing}}\comp \mathsf{out}_{Dic}}}
 \]
 
-\textbf{1.2} $\mathsf{step}$.
+\textbf{1.2. step }
 Analisando a segunda equação da conjunção, vemos que \ensuremath{\Varid{step}} recebe um par \ensuremath{(\Varid{x},\Varid{r})} onde \ensuremath{\Varid{x}} é o carácter atual e \ensuremath{\Varid{r}} é o resultado do catamorfismo para o resto da palavra.
 De maneira intuitiva, a função \ensuremath{\Varid{step}} deve decidir \emph{se} e \emph{como} avançar a procura para o resto da palavra.
 É claro que se o dicionário se encontrar numa folha (\ensuremath{\Conid{Var}}), então não conseguimos avançar.
@@ -1378,18 +1378,113 @@ Chamando \ensuremath{\cataList{\Varid{g}}\mathrel{=}\Varid{dic\char95 rd'}}, che
 \ColumnHook
 \end{hscode}\resethooks
 
+\subsubsection*{2. dic\_in}
+Queremos agora elaborar uma função que insira uma palavra e suas respetivas traduções num dicionário existente.
+Inserir um novo elemento no dicionário consiste em descer pelos seus nodos, reaproveitando os nodos relevantes e criando novos onde necessário, com o caminho sendo determinado pela palavra específica, portanto, podemos como em~\ref{dic_rd} elaborar esta função como um catamorfismo de listas sobre a palavra.
+
+A cada passo da função, precisamos analisar os nodos irmãos para determinar o caminho que vamos tomar. Portanto, o output deverá ser $(Dic^*)^{Dic^*}$. Fixadas as traduções \ensuremath{\Varid{ts}}, temos:
+\begin{eqnarray*}
+  \begin{tikzcd}[sep=huge]
+    String
+    \arrow[r, bend left, "\mathsf{out} = \mathsf{in}^\circ"]
+    \arrow[d, "\ensuremath{\cataList{\Varid{g}}} = dic\_in' ts"']
+    &
+    1 + Char \times String
+    \arrow[l, bend left, "\mathsf{in} = \ensuremath{\alt{\Varid{nil}}{\Varid{cons}}}"']
+    \arrow[d, "\ensuremath{\Varid{id}\mathbin{+}(\Varid{id}\times\cataList{\Varid{g}})}"]
+    \\
+    (Dic^*)^{Dic^*}
+    &
+    1 + Char \times (Dic^*)^{Dic^*}
+    \arrow[l, bend left, "g = \ensuremath{\alt{\Varid{base}}{\Varid{step}}}"]
+  \end{tikzcd}
+\end{eqnarray*}
+
+Novamente, pela propriedade universal do catamorfismo temos:
+\begin{eqnarray*}
+\start
+  \ensuremath{\cataList{\Varid{g}}\comp \mathsf{in}_{List}\mathrel{=}\alt{\Varid{base}}{\Varid{step}}\comp (\Varid{id}\mathbin{+}\Varid{id}\times\cataList{\Varid{g}})}
+\just\equiv{ \ensuremath{\mathsf{in}_{List}\mathrel{=}\alt{\Varid{nil}}{\Varid{cons}}} }
+  \ensuremath{\cataList{\Varid{g}}\comp \alt{\Varid{nil}}{\Varid{cons}}\mathrel{=}\alt{\Varid{base}}{\Varid{step}}\comp (\Varid{id}\mathbin{+}\Varid{id}\times\cataList{\Varid{g}})}
+\just\equiv{ 21: Fusão-+; 23: Absorção-+}
+  \ensuremath{\alt{\cataList{\Varid{g}}\comp \Varid{nil}}{\cataList{\Varid{g}}\comp \Varid{cons}}\mathrel{=}\alt{\Varid{base}\comp \Varid{id}}{\Varid{step}\comp (\Varid{id}\times\cataList{\Varid{g}})}}
+\just\equiv{ 1: Natural-id; 28: Eq-+ }
+  \begin{lcbr}
+  \ensuremath{\cataList{\Varid{g}}\comp \Varid{nil}\mathrel{=}\Varid{base}}
+  \\
+  \ensuremath{\cataList{\Varid{g}}\comp \Varid{cons}\mathrel{=}\Varid{step}\comp (\Varid{id}\times\cataList{\Varid{g}})}
+  \end{lcbr}
+\end{eqnarray*}
+
+\textbf{2.1. base }
+Se a palavra terminou então já estamos no nodo onde as traduções devem ficar. Podemos utilizar a função \ensuremath{\Varid{\Conid{Data}.\Conid{List}.union}} para combinar a lista das traduções já existentes no nodo com as novas:
+\begin{eqnarray*}
+\start
+  \ensuremath{\Varid{base}\;()\;\Varid{ds}\mathrel{=}\Varid{union}\;\Varid{ds}\;(\map \;\Conid{Var}\;\Varid{ts})}
+\just\equiv{ Definição de \ensuremath{\Varid{flip}} }
+  \ensuremath{\Varid{base}\;()\;\Varid{ds}\mathrel{=}\Varid{flip}\;\Varid{union}\;(\map \;\Conid{Var}\;\Varid{ts})\;\Varid{ds}}
+\just\equiv{ 73: Igualdade extensional; 76: Def-const }
+  \ensuremath{\Varid{base}\mathrel{=}\underline{\Varid{flip}\;\Varid{union}\;(\map \;\Conid{Var}\;\Varid{ts})}}
+\end{eqnarray*}
+
+\textbf{2.2. step }
+Num determinado passo \ensuremath{\Varid{step}\;(\Varid{c},\Varid{r})}, temos \ensuremath{\Varid{c}} como a letra atual e \ensuremath{\Varid{r}} como o resultado no resto da palavra.
+Caso não exista nenhum nodo marcado por \ensuremath{\Varid{c}} no dicionário atual, devemos criar este nodo e inserir o resto da palavra numa lista vazia.
+Caso encontrarmos o nodo, devemos inserir o resto da palavra nos descendentes deste nodo e manter os restantes intactos.
+Em qualquer outro caso, continuamos a procura com \ensuremath{\Varid{c}}.
+Temos portanto a seguinte definição:
+\begin{hscode}\SaveRestoreHook
+\column{B}{@{}>{\hspre}l<{\hspost}@{}}%
+\column{3}{@{}>{\hspre}l<{\hspost}@{}}%
+\column{E}{@{}>{\hspre}l<{\hspost}@{}}%
+\>[3]{}\Varid{step}\;(\Varid{c},\Varid{r})\;[\mskip1.5mu \mskip1.5mu]\mathrel{=}[\mskip1.5mu \Conid{Term}\;\Varid{c}\;(\Varid{r}\;[\mskip1.5mu \mskip1.5mu])\mskip1.5mu]{}\<[E]%
+\\
+\>[3]{}\Varid{step}\;(\Varid{c},\Varid{r})\;(\Conid{Term}\;\Varid{x}\;\Varid{xs}\mathbin{:}\Varid{ds})\mid \Varid{c}\equiv \Varid{x}\mathrel{=}\Conid{Term}\;\Varid{x}\;(\Varid{r}\;\Varid{xs})\mathbin{:}\Varid{ds}{}\<[E]%
+\\
+\>[3]{}\Varid{step}\;\Varid{p}\;(\Varid{d}\mathbin{:}\Varid{ds})\mathrel{=}\Varid{d}\mathbin{:}\Varid{step}\;\Varid{p}\;\Varid{ds}{}\<[E]%
+\ColumnHook
+\end{hscode}\resethooks
+
+Para chegar na definição final da função, assim como em~\ref{dic_rd}, precisamos tratar do fato de que a raiz do dicionário não é compatível com o início das palavras.
+Para isso, podemos simplesmente anexar um caracter nulo ao início da palavra original antes da chamada do catamorfismo:
+\begin{hscode}\SaveRestoreHook
+\column{B}{@{}>{\hspre}l<{\hspost}@{}}%
+\column{3}{@{}>{\hspre}l<{\hspost}@{}}%
+\column{5}{@{}>{\hspre}l<{\hspost}@{}}%
+\column{E}{@{}>{\hspre}l<{\hspost}@{}}%
+\>[B]{}\Varid{dic\char95 in}\;\Varid{w}\;\Varid{ts}\;(\Conid{Term}\;\Varid{x}\;\Varid{ds})\mathrel{=}\Conid{Term}\;\Varid{x}\;(\Varid{dic\char95 in'}\;\Varid{ts}\;\Varid{w}\;\Varid{ds}){}\<[E]%
+\\
+\>[B]{}\Varid{dic\char95 in}\;\Varid{w}\;\Varid{ts}\;\Varid{d}\mathrel{=}\Conid{Term}\;\text{\ttfamily '\char92 0'}\;(\Varid{dic\char95 in'}\;\Varid{ts}\;\Varid{w}\;[\mskip1.5mu \Varid{d}\mskip1.5mu]){}\<[E]%
+\\[\blanklineskip]%
+\>[B]{}\Varid{dic\char95 in'}\mathbin{::}[\mskip1.5mu \Conid{String}\mskip1.5mu]\to \Conid{String}\to [\mskip1.5mu \Conid{Dic}\mskip1.5mu]\to [\mskip1.5mu \Conid{Dic}\mskip1.5mu]{}\<[E]%
+\\
+\>[B]{}\Varid{dic\char95 in'}\;\Varid{ts}\mathrel{=}\cataList{\alt{\Varid{base}}{\Varid{step}}}{}\<[E]%
+\\
+\>[B]{}\hsindent{3}{}\<[3]%
+\>[3]{}\mathbf{where}{}\<[E]%
+\\
+\>[3]{}\hsindent{2}{}\<[5]%
+\>[5]{}\Varid{base}\mathrel{=}\underline{\Varid{flip}\;\Varid{union}\;(\map \;\Conid{Var}\;\Varid{ts})}{}\<[E]%
+\\
+\>[3]{}\hsindent{2}{}\<[5]%
+\>[5]{}\Varid{step}\;(\Varid{c},\Varid{r})\;[\mskip1.5mu \mskip1.5mu]\mathrel{=}[\mskip1.5mu \Conid{Term}\;\Varid{c}\;(\Varid{r}\;[\mskip1.5mu \mskip1.5mu])\mskip1.5mu]{}\<[E]%
+\\
+\>[3]{}\hsindent{2}{}\<[5]%
+\>[5]{}\Varid{step}\;(\Varid{c},\Varid{r})\;(\Conid{Term}\;\Varid{x}\;\Varid{xs}\mathbin{:}\Varid{ds})\mid \Varid{c}\equiv \Varid{x}\mathrel{=}\Conid{Term}\;\Varid{x}\;(\Varid{r}\;\Varid{xs})\mathbin{:}\Varid{ds}{}\<[E]%
+\\
+\>[3]{}\hsindent{2}{}\<[5]%
+\>[5]{}\Varid{step}\;\Varid{p}\;(\Varid{d}\mathbin{:}\Varid{ds})\mathrel{=}\Varid{d}\mathbin{:}\Varid{step}\;\Varid{p}\;\Varid{ds}{}\<[E]%
+\ColumnHook
+\end{hscode}\resethooks
+
+TODO: provar redundância (\ensuremath{\Varid{prop\char95 dic\char95 red}}).
+
 placeholder:
 \begin{hscode}\SaveRestoreHook
 \column{B}{@{}>{\hspre}l<{\hspost}@{}}%
 \column{3}{@{}>{\hspre}l<{\hspost}@{}}%
 \column{5}{@{}>{\hspre}l<{\hspost}@{}}%
 \column{E}{@{}>{\hspre}l<{\hspost}@{}}%
-\>[B]{}\mbox{\onelinecomment  inserir todas as traduçoes de uma so palavra num dicionario existente}{}\<[E]%
-\\
-\>[B]{}\Varid{dic\char95 in}\;\Varid{w}\;\Varid{ts}\;(\Conid{Term}\;\Varid{x}\;\Varid{xs})\mathrel{=}\Conid{Term}\;\Varid{x}\;(\Varid{insertAll}\;\Varid{w}\;\Varid{ts}\;\Varid{xs}){}\<[E]%
-\\
-\>[B]{}\Varid{dic\char95 in}\;\Varid{w}\;\Varid{ts}\;(\Conid{Var}\;\Varid{s})\mathrel{=}\Conid{Term}\;\text{\ttfamily '\char92 0'}\;(\Varid{insertAll}\;\Varid{w}\;\Varid{ts}\;[\mskip1.5mu \Conid{Var}\;\Varid{s}\mskip1.5mu]){}\<[E]%
-\\[\blanklineskip]%
 \>[B]{}\mbox{\onelinecomment  inserir cada traducao da lista uma por uma}{}\<[E]%
 \\
 \>[B]{}\Varid{insertAll}\mathbin{::}\Conid{String}\to [\mskip1.5mu \Conid{String}\mskip1.5mu]\to [\mskip1.5mu \Conid{Dic}\mskip1.5mu]\to [\mskip1.5mu \Conid{Dic}\mskip1.5mu]{}\<[E]%

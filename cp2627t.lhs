@@ -992,7 +992,7 @@ outDic (Term x xs) = i2 (x, xs)
 O tipo |Dic| descreve a construção de uma árvore onde cada um dos termos (nodos internos) guarda um caráter e a lista dos termos seguintes (subárvores), e cada uma das variáveis (folhas) guarda a tradução da palavra.
 A menos do requisito das folhas conterem traduções de palavras, esta estrutura é exatamente uma \emph{trie} \cite{cp-handbook}.
 
-\subsubsection*{1. dic\_rd}
+\subsubsection*{1. dic\_rd}\label{dic_rd}
 Queremos construir uma função que, dada uma determinada palavra e um dicionário, nos devolve as traduções associadas a esta palavra.
 
 Comecemos por notar que |String| é uma lista de caráteres, e portanto sua álgebra inicial é dada por:
@@ -1036,7 +1036,7 @@ Pela definição de $g$ e pelo fato de que o diagrama acima comuta, sabemos que:
   \end{lcbr}
 \end{eqnarray*}
 
-\textbf{1.1} $\mathsf{base}$.
+\textbf{1.1 base }
 Analisando a primeira equação da conjunção:
 \begin{eqnarray*}
 \start
@@ -1062,7 +1062,7 @@ Podemos concluir então que:
   |base = const (either (Just . singl) nothing . outDic)|
 \]
 
-\textbf{1.2} $\mathsf{step}$.
+\textbf{1.2. step }
 Analisando a segunda equação da conjunção, vemos que |step| recebe um par |(x, r)| onde |x| é o carácter atual e |r| é o resultado do catamorfismo para o resto da palavra.
 De maneira intuitiva, a função |step| deve decidir \emph{se} e \emph{como} avançar a procura para o resto da palavra.
 É claro que se o dicionário se encontrar numa folha (|Var|), então não conseguimos avançar.
@@ -1111,12 +1111,86 @@ dic_rd' = cataList (either base step)
     match = Cp.cond (uncurry (==) . (p1 >< p1)) (mconcat . uncurry fmap . (p2 >< p2)) nothing
 \end{code}
 
+\subsubsection*{2. dic\_in}
+Queremos agora elaborar uma função que insira uma palavra e suas respetivas traduções num dicionário existente.
+Inserir um novo elemento no dicionário consiste em descer pelos seus nodos, reaproveitando os nodos relevantes e criando novos onde necessário, com o caminho sendo determinado pela palavra específica, portanto, podemos como em~\ref{dic_rd} elaborar esta função como um catamorfismo de listas sobre a palavra.
+
+A cada passo da função, precisamos analisar os nodos irmãos para determinar o caminho que vamos tomar. Portanto, o output deverá ser $(Dic^*)^{Dic^*}$. Fixadas as traduções |ts|, temos:
+\begin{eqnarray*}
+  \begin{tikzcd}[sep=huge]
+    String
+    \arrow[r, bend left, "\mathsf{out} = \mathsf{in}^\circ"]
+    \arrow[d, "|cataList g| = dic\_in' ts"']
+    &
+    1 + Char \times String
+    \arrow[l, bend left, "\mathsf{in} = |either nil cons|"']
+    \arrow[d, "|id + (id >< cataList g)|"]
+    \\
+    (Dic^*)^{Dic^*}
+    &
+    1 + Char \times (Dic^*)^{Dic^*}
+    \arrow[l, bend left, "g = |either base step|"]
+  \end{tikzcd}
+\end{eqnarray*}
+
+Novamente, pela propriedade universal do catamorfismo temos:
+\begin{eqnarray*}
+\start
+  |(cataList g) . inList = either base step . (id + id >< (cataList g))|
+\just\equiv{ |inList = either nil cons| }
+  |(cataList g) . (either nil cons) = either base step . (id + id >< (cataList g))|
+\just\equiv{ 21: Fusão-+; 23: Absorção-+}
+  |either ((cataList g) . nil) ((cataList g) . cons) = either (base . id) (step . (id >< (cataList g)))|
+\just\equiv{ 1: Natural-id; 28: Eq-+ }
+  \begin{lcbr}
+  |(cataList g) . nil = base|
+  \\
+  |(cataList g) . cons = step . (id >< (cataList g))|
+  \end{lcbr}
+\end{eqnarray*}
+
+\textbf{2.1. base }
+Se a palavra terminou então já estamos no nodo onde as traduções devem ficar. Podemos utilizar a função |Data.List.union| para combinar a lista das traduções já existentes no nodo com as novas:
+\begin{eqnarray*}
+\start
+  |base () ds = union ds (map Var ts)|
+\just\equiv{ Definição de |flip| }
+  |base () ds = flip union (map Var ts) ds|
+\just\equiv{ 73: Igualdade extensional; 76: Def-const }
+  |base = const (flip union (map Var ts))|
+\end{eqnarray*}
+
+\textbf{2.2. step }
+Num determinado passo |step (c, r)|, temos |c| como a letra atual e |r| como o resultado no resto da palavra.
+Caso não exista nenhum nodo marcado por |c| no dicionário atual, devemos criar este nodo e inserir o resto da palavra numa lista vazia.
+Caso encontrarmos o nodo, devemos inserir o resto da palavra nos descendentes deste nodo e manter os restantes intactos.
+Em qualquer outro caso, continuamos a procura com |c|.
+Temos portanto a seguinte definição:
+\begin{spec}
+  step (c, r) [] = [Term c (r [])]
+  step (c, r) (Term x xs : ds) | c == x = Term x (r xs) : ds
+  step p (d:ds) = d : step p ds
+\end{spec}
+
+Para chegar na definição final da função, assim como em~\ref{dic_rd}, precisamos tratar do fato de que a raiz do dicionário não é compatível com o início das palavras.
+Para isso, podemos simplesmente anexar um caracter nulo ao início da palavra original antes da chamada do catamorfismo:
+\begin{code}
+dic_in w ts (Term x ds) = Term x (dic_in' ts w ds)
+dic_in w ts d = Term '\0' (dic_in' ts w [d])
+
+dic_in' :: [String] -> String -> [Dic] -> [Dic]
+dic_in' ts = cataList (either base step)
+  where
+    base = const (flip union (map Var ts))
+    step (c, r) [] = [Term c (r [])]
+    step (c, r) (Term x xs : ds) | c == x = Term x (r xs) : ds
+    step p (d:ds) = d : step p ds
+\end{code}
+
+TODO: provar redundância (|prop_dic_red|).
+
 placeholder:
 \begin{code}
--- inserir todas as traduçoes de uma so palavra num dicionario existente
-dic_in w ts (Term x xs) = Term x (insertAll w ts xs)
-dic_in w ts (Var s) = Term '\0' (insertAll w ts [Var s])
-
 -- inserir cada traducao da lista uma por uma
 insertAll :: String -> [String] -> [Dic] -> [Dic]
 insertAll _ [] ds = ds
